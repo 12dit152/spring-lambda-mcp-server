@@ -5,15 +5,16 @@ import com.amazonaws.serverless.proxy.model.AwsProxyResponse;
 import com.amazonaws.serverless.proxy.spring.SpringBootLambdaContainerHandler;
 import com.amazonaws.serverless.exceptions.ContainerInitializationException;
 import com.amazonaws.services.lambda.runtime.Context;
-import com.amazonaws.services.lambda.runtime.RequestHandler;
+import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.IOException;
 import com.samardash.Application;
-import lombok.extern.slf4j.Slf4j;
+
 import org.slf4j.MDC;
 
-@Slf4j
-public class LambdaHandler implements RequestHandler<AwsProxyRequest, AwsProxyResponse> {
+public class LambdaHandler implements RequestStreamHandler {
 
-    public static final String TRACE_ID = "traceId";
     private static final SpringBootLambdaContainerHandler<AwsProxyRequest, AwsProxyResponse> handler;
 
     static {
@@ -25,23 +26,10 @@ public class LambdaHandler implements RequestHandler<AwsProxyRequest, AwsProxyRe
     }
 
     @Override
-    public AwsProxyResponse handleRequest(AwsProxyRequest input, Context context) {
-        // Set AWS request ID in MDC for correlation with AWS logs
-        MDC.put(TRACE_ID, context.getAwsRequestId());
-        log.info("User Agent -> {}", getUserAgent(input));
-        return handler.proxy(input, context);
-    }
+    public void handleRequest(InputStream input, OutputStream output, Context context) throws IOException {
 
-    private String getUserAgent(AwsProxyRequest input) {
-        // Get User-Agent header
-        if (input.getMultiValueHeaders() != null) {
-            return input.getMultiValueHeaders().getFirst("User-Agent");
+        try (var ignored = MDC.putCloseable("awsRequestId", context.getAwsRequestId())) {
+            handler.proxyStream(input, output, context);
         }
-
-        // Fallback if multi-value headers are not used
-        else if (input.getHeaders() != null) {
-            return input.getHeaders().get("User-Agent");
-        }
-        return null;
     }
 }

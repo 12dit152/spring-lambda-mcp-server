@@ -30,8 +30,8 @@ Resources:
       Description: Spring AI MCP Server exposing tools over SSE/HTTP transport
       Architectures:
         - arm64
-      CodeUri: target/spring-lambda-mcp-server-1.0.0-SNAPSHOT.jar
-      Handler: com.samardash.lambda.LambdaHandler::handleRequest
+      CodeUri: target/spring-lambda-mcp-server-1.0.0-SNAPSHOT-lambda.zip
+      Handler: com.samardash.lambda.LambdaHandler
       Role: !GetAtt SpringLambdaMcpServerRole.Arn
       AutoPublishAlias: dev
       SnapStart:
@@ -40,6 +40,13 @@ Resources:
         Variables:
           SPRING_PROFILES_ACTIVE: dev
       Events:
+        HomeApi:
+          Type: HttpApi
+          Properties:
+            Path: /
+            Method: GET
+            PayloadFormatVersion: '1.0'
+            ApiId: !Ref SpringLambdaMcpServerHttpApi
         ProxyApi:
           Type: HttpApi
           Properties:

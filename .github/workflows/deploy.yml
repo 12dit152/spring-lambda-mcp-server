@@ -7,6 +7,8 @@ on:
       - 'src/**'
       - 'pom.xml'
       - 'template.yaml'
+      - 'scripts/check_mcp.py'
+      - '.github/workflows/deploy.yml'
   workflow_dispatch:  # enables manual trigger
 
 permissions:
@@ -24,23 +26,31 @@ jobs:
 
     steps:
       - name: Checkout source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 25
           cache: maven
 
-      - name: Build the JAR
-        run: mvn clean package -DskipTests
+      - name: Test and package the Lambda ZIP
+        env:
+          SPRING_PROFILES_ACTIVE: dev
+        run: mvn -B clean package
 
       - name: Configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::897729105223:role/GitHubOIDCDeployRole
           aws-region: eu-west-1
+
+      - name: Record rollback version
+        id: previous
+        run: |
+          version=$(aws lambda get-alias --function-name spring-lambda-mcp-server --name dev --query FunctionVersion --output text)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Deploy with SAM
         run: |
@@ -55,29 +65,23 @@ jobs:
 
       - name: Health Check
         run: |
-          echo "Waiting for API Gateway to propagate..."
-          sleep 10
-          
-          echo "Running Health Check on the new version..."
-          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://mcp.samardash.com/)
-          
-          if [ "$HTTP_STATUS" -ne 200 ]; then
-            echo "Health Check Failed! Status Code: $HTTP_STATUS"
-            echo "Warning: SAM has already shifted traffic to the new version. Rollback required."
-            exit 1
-          else
-            echo "Health Check Passed! Status Code: $HTTP_STATUS"
-          fi
+          set -euo pipefail
+          curl -fsS --retry 3 https://mcp.samardash.com/ -o "$RUNNER_TEMP/mcp-index.html"
+          grep -q 'Palette press' "$RUNNER_TEMP/mcp-index.html"
+          python3 scripts/check_mcp.py https://mcp.samardash.com/mcp
 
       - name: Cleanup S3 and Old Lambda Versions
         if: success()
+        env:
+          ROLLBACK_VERSION: ${{ steps.previous.outputs.version }}
         run: |
+          set -euo pipefail
           echo "Cleaning up old Lambda versions..."
           
           LIVE_VERSION=$(aws lambda get-alias \
             --function-name spring-lambda-mcp-server \
             --name dev \
-            --query 'FunctionVersion' --output text || echo "")
+            --query 'FunctionVersion' --output text)
             
           if [ -n "$LIVE_VERSION" ]; then
             aws lambda list-versions-by-function \
@@ -86,16 +90,16 @@ jobs:
               --output text | \
             tr '\t' '\n' | \
             while read old_version; do
-              if [ "$old_version" != "$LIVE_VERSION" ] && [ -n "$old_version" ]; then
+              if [ "$old_version" != "$LIVE_VERSION" ] && [ "$old_version" != "$ROLLBACK_VERSION" ] && [ -n "$old_version" ]; then
                 echo "Deleting Lambda version: $old_version"
                 aws lambda delete-function \
-                  --function-name spring-lambda-mcp-server:$old_version || true
+                  --function-name spring-lambda-mcp-server --qualifier "$old_version"
               fi
             done
           fi
           
           echo "Cleaning up S3 staging area..."
-          aws s3 rm s3://shared-deployment-artifacts-897729105223-eu-west-1/spring-lambda-mcp-server/ --recursive || true
+          aws s3 rm s3://shared-deployment-artifacts-897729105223-eu-west-1/spring-lambda-mcp-server/ --recursive
           
           echo "Setting CloudWatch Log retention to 1 day..."
           aws logs put-retention-policy --log-group-name /aws/lambda/spring-lambda-mcp-server --retention-in-days 1 || true
