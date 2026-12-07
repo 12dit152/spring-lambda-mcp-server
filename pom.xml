@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.7</version>
+        <version>4.2.0</version>
     </parent>
 
     <groupId>com.samardash</groupId>
@@ -15,50 +15,43 @@
     <version>1.0.0-SNAPSHOT</version>
 
     <name>spring-lambda-mcp-server</name>
-    <description>Spring AI MCP Server with WebMVC SSE/Http transport</description>
+    <description>Samar Dash’s stateless MCP tool lab</description>
 
     <properties>
-        <maven.compiler.source>25</maven.compiler.source>
-        <maven.compiler.target>25</maven.compiler.target>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <spring-cloud.version>2025.0.0</spring-cloud.version>
-        <spring-cloud-function.version>4.1.3</spring-cloud-function.version>
-        <maven-shade-plugin.version>3.6.1</maven-shade-plugin.version>
-        <lombok.version>1.18.42</lombok.version>
-        <aws-serverless-java-container-springboot3.version>2.1.5</aws-serverless-java-container-springboot3.version>
-        <aws-lambda-java-core.version>1.4.0</aws-lambda-java-core.version>
-        <spring-cloud-aws.version>3.4.1</spring-cloud-aws.version>
-        <spring.ai.version>1.1.0</spring.ai.version>
-        <logback.version>1.5.21</logback.version>
+        <java.version>25</java.version>
+        <jackson-bom.version>3.3.0</jackson-bom.version>
+        <jackson-2-bom.version>2.23.0</jackson-2-bom.version>
+        <spring.ai.version>2.1.0</spring.ai.version>
     </properties>
 
     <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>1.24.1</version>
+        </dependency>
         <dependency>
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-mail</artifactId>
+            <artifactId>spring-boot-starter-restclient</artifactId>
         </dependency>
-
-        <dependency>
-            <groupId>org.projectlombok</groupId>
-            <artifactId>lombok</artifactId>
-            <version>${lombok.version}</version>
-            <scope>provided</scope>
-        </dependency>
-
         <dependency>
             <groupId>com.amazonaws.serverless</groupId>
-            <artifactId>aws-serverless-java-container-springboot3</artifactId>
-            <version>${aws-serverless-java-container-springboot3.version}</version>
+            <artifactId>aws-serverless-java-container-springboot4</artifactId>
+            <version>3.0.6</version>
         </dependency>
 
         <dependency>
             <groupId>com.amazonaws</groupId>
             <artifactId>aws-lambda-java-core</artifactId>
-            <version>${aws-lambda-java-core.version}</version>
+            <version>1.4.1</version>
         </dependency>
 
         <dependency>
@@ -78,13 +71,6 @@
                 <scope>import</scope>
             </dependency>
 
-            <dependency>
-                <groupId>org.springframework.cloud</groupId>
-                <artifactId>spring-cloud-dependencies</artifactId>
-                <version>${spring-cloud.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
         </dependencies>
     </dependencyManagement>
 
@@ -92,33 +78,17 @@
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <configuration>
-                    <annotationProcessorPaths>
-                        <path>
-                            <groupId>org.projectlombok</groupId>
-                            <artifactId>lombok</artifactId>
-                            <version>${lombok.version}</version>
-                        </path>
-                    </annotationProcessorPaths>
-                </configuration>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-shade-plugin</artifactId>
-                <version>${maven-shade-plugin.version}</version>
+                <artifactId>maven-assembly-plugin</artifactId>
+                <version>3.8.0</version>
                 <executions>
                     <execution>
+                        <id>lambda-package</id>
                         <phase>package</phase>
-                        <goals>
-                            <goal>shade</goal>
-                        </goals>
+                        <goals><goal>single</goal></goals>
                         <configuration>
-                            <createDependencyReducedPom>false</createDependencyReducedPom>
-                            <artifactSet>
-                                <excludes>
-                                </excludes>
-                            </artifactSet>
+                            <descriptors>
+                                <descriptor>src/assembly/lambda.xml</descriptor>
+                            </descriptors>
                         </configuration>
                     </execution>
                 </executions>

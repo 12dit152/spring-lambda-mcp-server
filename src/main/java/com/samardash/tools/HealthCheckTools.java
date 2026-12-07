@@ -1,12 +1,13 @@
 package com.samardash.tools;
 
-import org.springaicommunity.mcp.annotation.McpTool;
+import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.stereotype.Service;
 
 @Service
 public class HealthCheckTools {
 
-    @McpTool(name = "health_check", description = "Health check tool for mcp server")
+    @McpTool(annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = false),
+            name = "health_check", description = "Health check tool for mcp server")
     public String healthCheck() {
         return "Healthy";
     }

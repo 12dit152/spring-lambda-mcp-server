@@ -1,7 +1,13 @@
 spring:
+  profiles:
+    default: local
   ai:
     mcp:
       server:
+        name: samar-tool-lab
         protocol: STATELESS
-
-spring.profiles.active: local
+  http:
+    clients:
+      imperative:
+        connect-timeout: 3s
+        read-timeout: 6s

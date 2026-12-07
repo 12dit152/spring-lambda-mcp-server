@@ -1,5 +1,4 @@
-spring:
-  ai:
-    mcp:
-      server:
-        protocol: STATELESS
+logging:
+  structured:
+    format:
+      console: logstash

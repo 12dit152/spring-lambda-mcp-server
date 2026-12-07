@@ -13,7 +13,12 @@ public class MyService {
     }
 
     public String getDetails() {
-        return this.restClient.get().retrieve().body(String.class);
+        String html = this.restClient.get().retrieve().body(String.class);
+        if (html == null || html.isBlank()) throw new IllegalStateException("The profile is unavailable.");
+        var document = org.jsoup.Jsoup.parse(html);
+        document.select("nav,footer,script,style").remove();
+        return document.body().text();
+
     }
 
 }
